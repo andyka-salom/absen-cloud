@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CloudPresence — Sistem Absensi Cerdas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* ── DARK THEME (default) ── */
+:root, [data-theme="dark"] {
+  --ink: #0a0a0f;
+  --ink2: #14141c;
+  --ink3: #1e1e2a;
+  --surface: #12121a;
+  --surface2: #1a1a26;
+  --surface3: #222232;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --acid: #00ff88;
+  --acid2: #00e57a;
+  --acid-text: #00c96a;
+  --cyan: #00d4ff;
+  --violet: #a855f7;
+  --amber: #f59e0b;
+  --rose: #f43f5e;
+  --text: #e8e8f0;
+  --text2: #9999bb;
+  --text3: #6666aa;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  --shadow-acid: 0 0 40px rgba(0,255,136,0.15);
+  --glow: 0 0 20px rgba(0,255,136,0.3);
+  --modal-overlay: rgba(0,0,0,0.7);
+  --topbar-bg: rgba(10,10,15,0.9);
+  --scrollbar-track: var(--ink2);
+  --scrollbar-thumb: var(--surface3);
+}
+
+/* ── LIGHT THEME ── */
+[data-theme="light"] {
+  --ink: #f0f2f8;
+  --ink2: #e4e8f4;
+  --ink3: #d8deee;
+  --surface: #ffffff;
+  --surface2: #f5f7fd;
+  --surface3: #eaedfa;
+  --border: rgba(0,0,0,0.07);
+  --border2: rgba(0,0,0,0.12);
+  --acid: #00a854;
+  --acid2: #008f46;
+  --acid-text: #007a3d;
+  --cyan: #0099cc;
+  --violet: #7c3aed;
+  --amber: #d97706;
+  --rose: #e11d48;
+  --text: #111827;
+  --text2: #4b5680;
+  --text3: #8b93b8;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 8px 32px rgba(0,0,0,0.1);
+  --shadow-acid: 0 0 40px rgba(0,168,84,0.12);
+  --glow: 0 0 20px rgba(0,168,84,0.2);
+  --modal-overlay: rgba(0,0,0,0.4);
+  --topbar-bg: rgba(255,255,255,0.92);
+  --scrollbar-track: var(--ink2);
+  --scrollbar-thumb: var(--surface3);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--ink);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track, var(--ink2)); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb, var(--surface3)); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--acid); }
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; } to { opacity: 1; }
+}
+@keyframes pulse-acid {
+  0%,100% { box-shadow: 0 0 0 0 rgba(0,255,136,0.4); }
+  50%      { box-shadow: 0 0 0 10px rgba(0,255,136,0); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes gridMove {
+  0%   { transform: translateY(0); }
+  100% { transform: translateY(40px); }
+}
+@keyframes scanline {
+  0%   { top: -5%; }
+  100% { top: 105%; }
+}
+@keyframes blink {
+  0%,100% { opacity: 1; } 50% { opacity: 0; }
+}
+
+.animate-fadeup { animation: fadeUp 0.5s ease both; }
+.animate-fadein { animation: fadeIn 0.3s ease both; }
+
+/* ── GRID BACKGROUND ── */
+.grid-bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+}
+.grid-bg::before {
+  content: '';
+  position: absolute; inset: -40px;
+  background-image:
+    linear-gradient(rgba(0,255,136,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,136,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  animation: gridMove 8s linear infinite;
+}
+.grid-bg::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 20% 0%, rgba(168,85,247,0.08) 0%, transparent 60%),
+              radial-gradient(ellipse at 80% 100%, rgba(0,212,255,0.06) 0%, transparent 60%);
+}
+[data-theme="light"] .grid-bg::before {
+  background-image:
+    linear-gradient(rgba(0,168,84,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,168,84,0.05) 1px, transparent 1px);
+}
+[data-theme="light"] .grid-bg::after {
+  background: radial-gradient(ellipse at 20% 0%, rgba(124,58,237,0.06) 0%, transparent 60%),
+              radial-gradient(ellipse at 80% 100%, rgba(0,153,204,0.05) 0%, transparent 60%);
+}
+
+/* ── APP WRAPPER ── */
+#app {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+}
+
+/* ── LOGIN PAGE ── */
+.login-page {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+}
+
+.login-card {
+  width: 100%; max-width: 420px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 24px;
+  padding: 48px 40px;
+  animation: fadeUp 0.6s ease;
+  position: relative; overflow: hidden;
+}
+.login-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--acid), transparent);
+}
+
+.logo-mark {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 36px;
+}
+.logo-icon {
+  width: 44px; height: 44px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--acid), var(--cyan));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+}
+.logo-text {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800; font-size: 22px;
+  letter-spacing: -0.5px;
+}
+.logo-text span { color: var(--acid); }
+
+.login-heading {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700; font-size: 28px;
+  letter-spacing: -0.5px;
+  margin-bottom: 8px;
+}
+.login-sub {
+  color: var(--text2); font-size: 14px; margin-bottom: 32px;
+}
+
+/* Tabs */
+.tab-row {
+  display: flex; gap: 4px; background: var(--ink2); border-radius: 10px;
+  padding: 4px; margin-bottom: 28px;
+}
+.tab-btn {
+  flex: 1; padding: 8px; border-radius: 7px; border: none; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+  transition: all 0.2s;
+  background: transparent; color: var(--text2);
+}
+.tab-btn.active {
+  background: var(--surface3); color: var(--text);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+/* Form elements */
+.field { margin-bottom: 16px; }
+.field label {
+  display: block; font-size: 12px; font-weight: 500;
+  color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+.field input, .field select {
+  width: 100%; padding: 12px 16px;
+  background: var(--ink2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text);
+  font-family: 'DM Sans', sans-serif; font-size: 14px;
+  transition: all 0.2s; outline: none;
+  appearance: none;
+}
+.field input:focus, .field select:focus {
+  border-color: var(--acid); box-shadow: 0 0 0 3px rgba(0,255,136,0.1);
+}
+.field input::placeholder { color: var(--text3); }
+
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 24px; border-radius: var(--radius-sm); border: none; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500;
+  transition: all 0.2s; text-decoration: none; white-space: nowrap;
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--acid); color: var(--ink);
+  font-weight: 700; letter-spacing: -0.3px;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--acid2); box-shadow: var(--glow); transform: translateY(-1px);
+}
+.btn-primary:active:not(:disabled) { transform: translateY(0); }
+
+.btn-ghost {
+  background: transparent; color: var(--text2); border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+
+.btn-danger { background: rgba(244,63,94,0.15); color: var(--rose); border: 1px solid rgba(244,63,94,0.3); }
+.btn-danger:hover { background: rgba(244,63,94,0.25); }
+
+.btn-sm { padding: 8px 16px; font-size: 13px; border-radius: 8px; }
+.btn-xs { padding: 5px 12px; font-size: 12px; border-radius: 6px; }
+.btn-icon { padding: 10px; border-radius: 10px; aspect-ratio: 1; }
+.btn-full { width: 100%; }
+
+/* Spinner */
+.spinner {
+  width: 16px; height: 16px; border: 2px solid rgba(128,128,128,0.25);
+  border-top-color: var(--ink); border-radius: 50%;
+  animation: spin 0.6s linear infinite; flex-shrink: 0;
+}
+.spinner-lg { width: 32px; height: 32px; border-color: var(--border); border-top-color: var(--acid); }
+[data-theme="light"] .spinner { border-top-color: var(--text); }
+
+/* Alert */
+.alert {
+  padding: 12px 16px; border-radius: var(--radius-sm); font-size: 13px;
+  display: flex; align-items: flex-start; gap: 10px; margin-bottom: 16px;
+}
+.alert-error { background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.3); color: #fda4af; }
+.alert-success { background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.25); color: var(--acid); }
+.alert-info { background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.25); color: var(--cyan); }
+.alert-warning { background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3); color: var(--amber); }
+
+/* ── MAIN LAYOUT ── */
+.app-layout {
+  display: flex; min-height: 100vh;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 260px; flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 100;
+  transition: transform 0.3s ease;
+}
+.sidebar-header {
+  padding: 24px 20px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-logo { display: flex; align-items: center; gap: 10px; }
+.sidebar-logo-icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--acid), var(--cyan));
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+}
+.sidebar-logo-text {
+  font-family: 'Syne', sans-serif; font-weight: 800; font-size: 17px;
+  letter-spacing: -0.3px;
+}
+.sidebar-logo-text span { color: var(--acid); }
+
+.sidebar-user {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.user-avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--violet), var(--cyan));
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 14px;
+  color: white; flex-shrink: 0;
+}
+.user-info { display: flex; align-items: center; gap: 10px; }
+.user-name { font-size: 13px; font-weight: 500; line-height: 1.3; }
+.user-role {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px;
+}
+.role-mahasiswa { background: rgba(0,212,255,0.15); color: var(--cyan); }
+.role-dosen     { background: rgba(168,85,247,0.15); color: var(--violet); }
+.role-admin     { background: rgba(0,255,136,0.15); color: var(--acid); }
+
+.sidebar-nav { flex: 1; padding: 12px; overflow-y: auto; }
+.nav-section-label {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 1px; color: var(--text3); padding: 8px 12px; margin-top: 8px;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  cursor: pointer; transition: all 0.2s;
+  font-size: 14px; font-weight: 400; color: var(--text2);
+  border: 1px solid transparent; margin-bottom: 2px;
+}
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active {
+  background: rgba(0,255,136,0.1); color: var(--acid);
+  border-color: rgba(0,255,136,0.2);
+}
+.nav-item .nav-icon { font-size: 17px; flex-shrink: 0; width: 24px; text-align: center; }
+.nav-item .nav-badge {
+  margin-left: auto; background: var(--acid); color: var(--ink);
+  font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px;
+}
+
+.sidebar-footer {
+  padding: 16px 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* MAIN CONTENT */
+.main-content {
+  flex: 1; margin-left: 260px;
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+
+.topbar {
+  height: 64px; padding: 0 28px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 50;
+  background: var(--topbar-bg); backdrop-filter: blur(20px);
+}
+.topbar-title {
+  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px;
+}
+.topbar-actions { display: flex; align-items: center; gap: 12px; }
+
+.page-content { padding: 28px; flex: 1; }
+
+/* ── CARDS ── */
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.card-header {
+  padding: 20px 24px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.card-title {
+  font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px;
+}
+.card-body { padding: 24px; }
+
+/* STAT CARDS */
+.stats-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px 24px;
+  position: relative; overflow: hidden; transition: all 0.2s;
+}
+.stat-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+.stat-card::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(0,255,136,0.03), transparent);
+  pointer-events: none;
+}
+.stat-label { font-size: 12px; color: var(--text3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.stat-value {
+  font-family: 'Syne', sans-serif; font-weight: 800; font-size: 32px;
+  letter-spacing: -1px; line-height: 1;
+  color: var(--text);
+}
+.stat-icon {
+  position: absolute; right: 20px; top: 20px;
+  font-size: 28px; opacity: 0.2;
+}
+.stat-change { font-size: 12px; color: var(--text2); margin-top: 6px; display: flex; align-items: center; gap: 4px; }
+.stat-change.up { color: var(--acid); }
+.stat-change.down { color: var(--rose); }
+
+/* GRID LAYOUTS */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+/* TABLE */
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th {
+  text-align: left; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text3); padding: 12px 16px;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.data-table td {
+  padding: 12px 16px; font-size: 14px; border-bottom: 1px solid var(--border);
+}
+.data-table tr:last-child td { border-bottom: none; }
+.data-table tr:hover td { background: var(--surface2); }
+.data-table-wrap { overflow-x: auto; }
+
+/* BADGES */
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+}
+.badge-green { background: rgba(0,255,136,0.12); color: var(--acid); }
+.badge-red   { background: rgba(244,63,94,0.12); color: var(--rose); }
+.badge-blue  { background: rgba(0,212,255,0.12); color: var(--cyan); }
+.badge-amber { background: rgba(245,158,11,0.12); color: var(--amber); }
+.badge-violet{ background: rgba(168,85,247,0.12); color: var(--violet); }
+[data-theme="light"] .badge-green { background: rgba(0,168,84,0.1); color: var(--acid); }
+[data-theme="light"] .badge-blue  { background: rgba(0,153,204,0.12); color: var(--cyan); }
+[data-theme="light"] .role-mahasiswa { background: rgba(0,153,204,0.12); }
+[data-theme="light"] .role-dosen     { background: rgba(124,58,237,0.1); }
+[data-theme="light"] .role-admin     { background: rgba(0,168,84,0.1); }
+
+/* MAP */
+.map-container {
+  height: 400px; border-radius: var(--radius-sm);
+  overflow: hidden; background: var(--ink2);
+  position: relative;
+}
+#map { height: 100%; width: 100%; }
+
+/* QR DISPLAY */
+.qr-wrapper {
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  padding: 32px;
+}
+#qr-canvas {
+  background: white; padding: 16px; border-radius: 12px;
+  box-shadow: 0 0 40px rgba(0,255,136,0.2);
+}
+.qr-token-display {
+  font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800;
+  letter-spacing: 4px; color: var(--acid);
+  text-shadow: 0 0 20px rgba(0,255,136,0.4);
+}
+.qr-timer {
+  font-size: 13px; color: var(--text2);
+  display: flex; align-items: center; gap: 8px;
+}
+.qr-timer-bar {
+  height: 3px; background: var(--surface3); border-radius: 3px; overflow: hidden;
+  width: 200px;
+}
+.qr-timer-fill {
+  height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, var(--acid), var(--cyan));
+  transition: width 1s linear;
+}
+
+/* CHECKIN CARD */
+.checkin-big {
+  text-align: center; padding: 40px 20px;
+}
+.checkin-status-icon {
+  font-size: 64px; margin-bottom: 16px;
+  filter: drop-shadow(0 0 20px rgba(0,255,136,0.4));
+}
+.checkin-status-text {
+  font-family: 'Syne', sans-serif; font-weight: 800; font-size: 24px;
+  margin-bottom: 8px;
+}
+.checkin-status-sub { color: var(--text2); font-size: 14px; }
+
+/* TOAST */
+.toast-container {
+  position: fixed; bottom: 24px; right: 24px; z-index: 9999;
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+}
+.toast {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 18px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--border2);
+  box-shadow: var(--shadow); min-width: 280px; max-width: 380px;
+  animation: fadeUp 0.3s ease; pointer-events: all; font-size: 14px;
+}
+.toast-success { border-color: rgba(0,255,136,0.3); }
+.toast-error   { border-color: rgba(244,63,94,0.3); }
+.toast-info    { border-color: rgba(0,212,255,0.3); }
+
+/* MODAL */
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: var(--modal-overlay); backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center; padding: 24px;
+  animation: fadeIn 0.2s ease;
+}
+.modal {
+  background: var(--surface); border: 1px solid var(--border2);
+  border-radius: 20px; width: 100%; max-width: 500px;
+  animation: fadeUp 0.3s ease;
+  max-height: 90vh; overflow-y: auto;
+  position: relative;
+}
+.modal::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--acid), transparent);
+}
+.modal-header {
+  padding: 24px 28px 20px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+}
+.modal-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 18px; }
+.modal-body { padding: 24px 28px; }
+.modal-footer {
+  padding: 16px 28px 24px;
+  display: flex; gap: 12px; justify-content: flex-end;
+}
+.modal-close {
+  width: 32px; height: 32px; border-radius: 8px; border: none; cursor: pointer;
+  background: var(--surface2); color: var(--text2); font-size: 18px;
+  display: flex; align-items: center; justify-content: center; transition: all 0.2s;
+}
+.modal-close:hover { background: var(--surface3); color: var(--text); }
+
+/* PRESENCE MAP MARKERS */
+.custom-marker {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--acid); border: 3px solid white;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+
+/* MOBILE SIDEBAR */
+.sidebar-overlay {
+  display: none; position: fixed; inset: 0; z-index: 99;
+  background: rgba(0,0,0,0.6); backdrop-filter: blur(4px);
+}
+.hamburger {
+  display: none; padding: 8px; border-radius: 8px; border: none; cursor: pointer;
+  background: var(--surface2); color: var(--text); font-size: 20px;
+}
+
+/* DIVIDER */
+.divider {
+  height: 1px; background: var(--border); margin: 24px 0;
+}
+
+/* EMPTY STATE */
+.empty-state {
+  text-align: center; padding: 60px 20px; color: var(--text2);
+}
+.empty-state-icon { font-size: 48px; margin-bottom: 12px; opacity: 0.4; }
+.empty-state-text { font-size: 14px; }
+
+/* LOADING OVERLAY */
+.loading-overlay {
+  display: flex; align-items: center; justify-content: center;
+  padding: 60px; gap: 16px; color: var(--text2); font-size: 14px;
+}
+
+/* CHIP */
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500;
+  background: var(--surface2); border: 1px solid var(--border); color: var(--text2);
+}
+
+/* REALTIME DOT */
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--acid);
+  animation: pulse-acid 2s infinite; flex-shrink: 0;
+}
+
+/* ACCEL DISPLAY */
+.accel-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+.accel-axis {
+  background: var(--ink2); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px; text-align: center;
+}
+.accel-axis-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.accel-axis-value { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 24px; }
+.axis-x { color: var(--rose); }
+.axis-y { color: var(--acid); }
+.axis-z { color: var(--cyan); }
+
+/* INPUT WITH ICON */
+.input-group { position: relative; }
+.input-group input { padding-left: 40px; }
+.input-group .input-icon {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  font-size: 16px; color: var(--text3); pointer-events: none;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .sidebar {
+    transform: translateX(-100%);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-overlay { display: block; }
+  .main-content { margin-left: 0; }
+  .hamburger { display: flex; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: 1fr 1fr; }
+  .page-content { padding: 16px; }
+  .topbar { padding: 0 16px; }
+  .login-card { padding: 32px 24px; }
+  .row-2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr; }
+}
+
+/* LEAFLET THEME */
+[data-theme="dark"] .leaflet-container { background: #0a0a0f !important; }
+[data-theme="dark"] .leaflet-tile { filter: invert(0.9) hue-rotate(180deg) brightness(0.85) contrast(0.9); }
+[data-theme="light"] .leaflet-container { background: #e8ecf4 !important; }
+[data-theme="light"] .leaflet-tile { filter: none; }
+
+/* Scroll fade within tables */
+.scroll-fade { position: relative; }
+.scroll-fade::after {
+  content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 32px;
+  background: linear-gradient(90deg, transparent, var(--surface));
+  pointer-events: none;
+}
+
+/* PULSE dot for live */
+.online-indicator {
+  display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--acid);
+  font-weight: 500;
+}
+
+/* ── THEME TOGGLE BUTTON ── */
+.theme-toggle {
+  width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border2);
+  background: var(--surface2); cursor: pointer; font-size: 17px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s; flex-shrink: 0;
+}
+.theme-toggle:hover {
+  background: var(--surface3); border-color: var(--acid);
+  transform: scale(1.08);
+}
+
+/* ── LIGHT MODE SPECIFIC OVERRIDES ── */
+[data-theme="light"] .login-card {
+  box-shadow: 0 20px 60px rgba(0,0,0,0.12);
+}
+[data-theme="light"] .login-card::before {
+  background: linear-gradient(90deg, transparent, var(--acid), transparent);
+}
+[data-theme="light"] .sidebar {
+  box-shadow: 4px 0 20px rgba(0,0,0,0.06);
+}
+[data-theme="light"] .tab-btn.active {
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+[data-theme="light"] .card {
+  box-shadow: 0 2px 16px rgba(0,0,0,0.05);
+}
+[data-theme="light"] .stat-card {
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+}
+[data-theme="light"] .stat-card::before {
+  background: linear-gradient(135deg, rgba(0,168,84,0.04), transparent);
+}
+[data-theme="light"] .nav-item.active {
+  background: rgba(0,168,84,0.08);
+  border-color: rgba(0,168,84,0.2);
+}
+[data-theme="light"] .nav-item:hover {
+  background: var(--surface3);
+}
+[data-theme="light"] .alert-success {
+  background: rgba(0,168,84,0.07);
+  border-color: rgba(0,168,84,0.2);
+  color: var(--acid);
+}
+[data-theme="light"] .alert-info {
+  background: rgba(0,153,204,0.07);
+  border-color: rgba(0,153,204,0.2);
+  color: var(--cyan);
+}
+[data-theme="light"] .alert-error {
+  background: rgba(225,29,72,0.07);
+  border-color: rgba(225,29,72,0.2);
+  color: var(--rose);
+}
+[data-theme="light"] .toast {
+  box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+}
+[data-theme="light"] .btn-ghost {
+  border-color: var(--border2);
+  color: var(--text2);
+}
+[data-theme="light"] .btn-ghost:hover {
+  background: var(--ink3);
+  color: var(--text);
+}
+[data-theme="light"] .qr-token-display {
+  text-shadow: 0 0 12px rgba(0,168,84,0.3);
+}
+[data-theme="light"] #qr-canvas {
+  box-shadow: 0 0 30px rgba(0,168,84,0.15);
+}
+[data-theme="light"] .data-table tr:hover td {
+  background: var(--ink3);
+}
+[data-theme="light"] .sidebar-overlay {
+  background: rgba(0,0,0,0.3);
+}
+[data-theme="light"] code {
+  background: var(--ink3);
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- GRID BG -->
+<div class="grid-bg"></div>
+
+<!-- TOAST -->
+<div class="toast-container">
+  <div v-for="t in toasts" :key="t.id" :class="['toast', 'toast-'+t.type]">
+    <span>{{ t.icon }}</span>
+    <span>{{ t.msg }}</span>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div v-if="!user" class="login-page">
+  <div class="login-card">
+    <div class="logo-mark">
+      <div class="logo-icon">🛰️</div>
+      <div>
+        <div class="logo-text">Cloud<span>Presence</span></div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px;">Praktik Komputasi Awan</div>
+      </div>
+    </div>
+
+    <div class="tab-row">
+      <button :class="['tab-btn', loginMode==='login' && 'active']" @click="loginMode='login'">Masuk</button>
+      <button :class="['tab-btn', loginMode==='register' && 'active']" @click="loginMode='register'">Daftar</button>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div v-if="loginMode==='login'" class="animate-fadein">
+      <div class="alert alert-error" v-if="authError">
+        <div>⚠️ {{ authError }}</div>
+        <div v-if="authError.includes('tidak ditemukan') || authError.includes('user_not_found')" style="margin-top:8px;font-size:12px;opacity:0.8">
+          💡 Pastikan akun sudah terdaftar. Jika sheet baru, jalankan <code>seedAdminAccount()</code> di GAS editor atau daftar via tab "Daftar".
+        </div>
+        <div v-if="authRawError" style="margin-top:6px;font-size:11px;opacity:0.6">Raw: {{ authRawError }}</div>
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <div class="input-group">
+          <span class="input-icon">📧</span>
+          <input v-model="loginForm.email" type="email" placeholder="nama@email.com" @keyup.enter="doLogin"/>
+        </div>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <div class="input-group">
+          <span class="input-icon">🔒</span>
+          <input v-model="loginForm.password" type="password" placeholder="••••••••" @keyup.enter="doLogin"/>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-full" @click="doLogin" :disabled="authLoading" style="margin-top:8px">
+        <div v-if="authLoading" class="spinner"></div>
+        {{ authLoading ? 'Memproses...' : 'Masuk →' }}
+      </button>
+      <div style="margin-top:16px;padding:12px 14px;background:var(--ink2);border-radius:10px;font-size:12px">
+        <div style="color:var(--text3);margin-bottom:6px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px">Akun Demo</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div>👑 <code style="color:var(--acid)">admin@cloud.id</code> / <code style="color:var(--acid)">admin123</code> <span style="color:var(--text3)">(admin)</span></div>
+          <div>🎓 <code style="color:var(--cyan)">faisal@univ.ac.id</code> / <code style="color:var(--cyan)">admin123</code> <span style="color:var(--text3)">(dosen)</span></div>
+          <div>📚 <code style="color:var(--violet)">budi@mhs.ac.id</code> / <code style="color:var(--violet)">admin123</code> <span style="color:var(--text3)">(mahasiswa)</span></div>
+        </div>
+        <div style="margin-top:8px;color:var(--text3);font-size:11px">
+          ⚠️ Jika "user not found": GAS script harus menggunakan versi <b>FIXED</b> — unduh file JS yang disertakan.
+        </div>
+      </div>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div v-else class="animate-fadein">
+      <div class="alert alert-error" v-if="authError">⚠️ {{ authError }}</div>
+      <div class="alert alert-success" v-if="authSuccess">✅ {{ authSuccess }}</div>
+      <div class="field">
+        <label>Nama Lengkap</label>
+        <input v-model="regForm.name" type="text" placeholder="Nama lengkap Anda"/>
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input v-model="regForm.email" type="email" placeholder="nama@email.com"/>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Password</label>
+          <input v-model="regForm.password" type="password" placeholder="Min 6 karakter"/>
+        </div>
+        <div class="field">
+          <label>Role</label>
+          <select v-model="regForm.role">
+            <option value="mahasiswa">Mahasiswa</option>
+            <option value="dosen">Dosen</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" v-if="regForm.role==='mahasiswa'">
+        <label>NIM</label>
+        <input v-model="regForm.nim" type="text" placeholder="Nomor Induk Mahasiswa"/>
+      </div>
+      <div class="field" v-if="regForm.role==='dosen'">
+        <label>NIP</label>
+        <input v-model="regForm.nip" type="text" placeholder="Nomor Induk Pegawai"/>
+      </div>
+      <button class="btn btn-primary btn-full" @click="doRegister" :disabled="authLoading" style="margin-top:8px">
+        <div v-if="authLoading" class="spinner"></div>
+        {{ authLoading ? 'Mendaftar...' : 'Daftar Sekarang →' }}
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div v-else class="app-layout">
+
+  <!-- SIDEBAR OVERLAY (mobile) -->
+  <div class="sidebar-overlay" v-if="sidebarOpen" @click="sidebarOpen=false"></div>
+
+  <!-- SIDEBAR -->
+  <aside :class="['sidebar', sidebarOpen && 'open']">
+    <div class="sidebar-header">
+      <div class="sidebar-logo">
+        <div class="sidebar-logo-icon">🛰️</div>
+        <div class="sidebar-logo-text">Cloud<span>Presence</span></div>
+      </div>
+    </div>
+    <div class="sidebar-user">
+      <div class="user-info">
+        <div class="user-avatar">{{ user.name.charAt(0) }}</div>
+        <div>
+          <div class="user-name">{{ user.name }}</div>
+          <div :class="['user-role', 'role-'+user.role]">{{ user.role }}</div>
+        </div>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Utama</div>
+      <div v-for="item in navItems" :key="item.id"
+           :class="['nav-item', activePage===item.id && 'active']"
+           @click="goPage(item.id)">
+        <span class="nav-icon">{{ item.icon }}</span>
+        <span>{{ item.label }}</span>
+        <span v-if="item.badge" class="nav-badge">{{ item.badge }}</span>
+      </div>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="btn btn-ghost btn-full btn-sm" @click="doLogout" style="justify-content:flex-start;gap:10px">
+        🚪 <span>Keluar</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-content">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:16px">
+        <button class="hamburger" @click="sidebarOpen=!sidebarOpen">☰</button>
+        <div class="topbar-title">{{ pageTitle }}</div>
+      </div>
+      <div class="topbar-actions">
+        <div class="online-indicator">
+          <div class="live-dot"></div>
+          <span>Live</span>
+        </div>
+        <div style="font-size:13px;color:var(--text2)">{{ nowStr }}</div>
+        <button class="theme-toggle" @click="toggleTheme" :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'">
+          <span v-if="isDark">☀️</span>
+          <span v-else>🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="page-content">
+
+      <!-- ── DASHBOARD ── -->
+      <div v-if="activePage==='dashboard'" class="animate-fadeup">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Total Mahasiswa</div>
+            <div class="stat-value">{{ stats.totalMhs }}</div>
+            <div class="stat-icon">👥</div>
+            <div class="stat-change up">↑ Terdaftar aktif</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Hadir Hari Ini</div>
+            <div class="stat-value">{{ stats.todayPresent }}</div>
+            <div class="stat-icon">✅</div>
+            <div class="stat-change up">Sesi aktif</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Sesi QR</div>
+            <div class="stat-value">{{ stats.totalSessions }}</div>
+            <div class="stat-icon">📋</div>
+            <div class="stat-change">Total dibuat</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">GPS Ter-track</div>
+            <div class="stat-value">{{ stats.gpsCount }}</div>
+            <div class="stat-icon">📍</div>
+            <div class="stat-change">Data lokasi</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Kehadiran Terkini</div>
+              <button class="btn btn-ghost btn-xs" @click="loadPresence">↻ Refresh</button>
+            </div>
+            <div v-if="presence.loading" class="loading-overlay">
+              <div class="spinner spinner-lg"></div> Memuat...
+            </div>
+            <div v-else-if="presence.items.length===0" class="empty-state">
+              <div class="empty-state-icon">📋</div>
+              <div class="empty-state-text">Belum ada data kehadiran</div>
+            </div>
+            <div v-else class="data-table-wrap">
+              <table class="data-table">
+                <thead><tr>
+                  <th>Nama</th><th>NIM/NIP</th><th>Waktu</th><th>GPS</th>
+                </tr></thead>
+                <tbody>
+                  <tr v-for="p in presence.items.slice(-10).reverse()" :key="p.presence_id">
+                    <td>{{ p.name }}</td>
+                    <td><span class="badge badge-blue">{{ p.nim_nip }}</span></td>
+                    <td style="color:var(--text2);font-size:12px">{{ fmtTime(p.ts) }}</td>
+                    <td>
+                      <span v-if="p.lat" class="badge badge-green">📍 Ada</span>
+                      <span v-else class="badge">—</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📍 Peta Kehadiran Live</div>
+              <div class="online-indicator"><div class="live-dot"></div> Real-time</div>
+            </div>
+            <div style="padding:16px">
+              <div class="map-container"><div id="map"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── QR GENERATE ── -->
+      <div v-if="activePage==='qr'" class="animate-fadeup">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🔑 Generate QR Token</div>
+            </div>
+            <div class="card-body">
+              <div class="field">
+                <label>Label Sesi (Opsional)</label>
+                <input v-model="qrForm.label" type="text" placeholder="Contoh: Pertemuan 5"/>
+              </div>
+              <button class="btn btn-primary btn-full" @click="generateQR" :disabled="qr.loading">
+                <div v-if="qr.loading" class="spinner"></div>
+                ⚡ Generate QR Sekarang
+              </button>
+              <div v-if="qr.error" class="alert alert-error" style="margin-top:16px">{{ qr.error }}</div>
+            </div>
+          </div>
+
+          <div class="card" v-if="qr.data">
+            <div class="card-header">
+              <div class="card-title">QR Aktif</div>
+              <div v-if="qr.timeLeft > 0" style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--acid)">
+                ⏱ {{ qr.timeLeft }}s
+              </div>
+              <span v-else class="badge badge-red">Expired</span>
+            </div>
+            <div class="qr-wrapper">
+              <div id="qr-canvas"></div>
+              <div class="qr-token-display">{{ qr.data.qr_token }}</div>
+              <div class="qr-timer">
+                <div class="qr-timer-bar">
+                  <div class="qr-timer-fill" :style="{width: (qr.timeLeft/300*100)+'%', background: qr.timeLeft < 60 ? 'var(--rose)' : 'linear-gradient(90deg, var(--acid), var(--cyan))'}"></div>
+                </div>
+                <span>{{ qr.timeLeft }}s tersisa</span>
+              </div>
+              <div style="font-size:12px;color:var(--text3);text-align:center">
+                Sesi: <span style="color:var(--text2)">{{ qr.data.session_id }}</span><br/>
+                Exp: {{ fmtTime(qr.data.expires_at) }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sessions list -->
+        <div class="card" style="margin-top:20px">
+          <div class="card-header">
+            <div class="card-title">📋 Riwayat Sesi</div>
+            <button class="btn btn-ghost btn-xs" @click="loadSessions">↻</button>
+          </div>
+          <div v-if="sessions.loading" class="loading-overlay"><div class="spinner spinner-lg"></div></div>
+          <div v-else class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr>
+                <th>QR Token</th><th>Session ID</th><th>Dibuat</th><th>Expires</th><th>Status</th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="s in sessions.items" :key="s.qr_token">
+                  <td><code style="font-size:12px;color:var(--acid)">{{ s.qr_token }}</code></td>
+                  <td style="font-size:12px;color:var(--text2)">{{ s.session_id }}</td>
+                  <td style="font-size:12px;color:var(--text2)">{{ fmtTime(s.created_at) }}</td>
+                  <td style="font-size:12px;color:var(--text2)">{{ fmtTime(s.expires_at) }}</td>
+                  <td>
+                    <span :class="isExpired(s.expires_at)?'badge badge-red':'badge badge-green'">
+                      {{ isExpired(s.expires_at) ? '⌛ Expired' : '✅ Aktif' }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CHECK-IN ── -->
+      <div v-if="activePage==='checkin'" class="animate-fadeup">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📱 Scan & Absen</div>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-info">
+                💡 Masukkan QR token yang ditampilkan dosen, atau scan QR code
+              </div>
+              <div class="field">
+                <label>QR Token</label>
+                <div class="input-group">
+                  <span class="input-icon">🔑</span>
+                  <input v-model="checkin.token" type="text" placeholder="Contoh: TKN-ABC123" style="text-transform:uppercase" @input="checkin.token=checkin.token.toUpperCase()"/>
+                </div>
+              </div>
+              <div class="field">
+                <label>Device ID (Otomatis)</label>
+                <input :value="deviceId" readonly style="opacity:0.5"/>
+              </div>
+
+              <!-- GPS -->
+              <div style="margin-bottom:16px">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                  <label style="font-size:12px;color:var(--text2);font-weight:500;text-transform:uppercase;letter-spacing:0.5px">Lokasi GPS</label>
+                  <button class="btn btn-ghost btn-xs" @click="getGPS">📍 Dapatkan Lokasi</button>
+                </div>
+                <div v-if="checkin.gps" class="alert alert-success" style="margin-bottom:0">
+                  📍 {{ checkin.gps.lat.toFixed(6) }}, {{ checkin.gps.lng.toFixed(6) }} (±{{ checkin.gps.acc }}m)
+                </div>
+                <div v-else-if="checkin.gpsLoading" class="alert alert-info" style="margin-bottom:0">
+                  <div class="spinner"></div> Mendapatkan lokasi...
+                </div>
+              </div>
+
+              <button class="btn btn-primary btn-full" @click="doCheckIn" :disabled="checkin.loading || !checkin.token">
+                <div v-if="checkin.loading" class="spinner"></div>
+                ✅ Absen Sekarang
+              </button>
+              <div v-if="checkin.error" class="alert alert-error" style="margin-top:16px">⚠️ {{ checkin.error }}</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div v-if="checkin.result" class="checkin-big animate-fadein">
+              <div class="checkin-status-icon">✅</div>
+              <div class="checkin-status-text" style="color:var(--acid)">Absensi Berhasil!</div>
+              <div class="checkin-status-sub" style="margin-bottom:24px">Kehadiran Anda telah tercatat</div>
+              <div style="display:flex;flex-direction:column;gap:12px;text-align:left;background:var(--ink2);border-radius:12px;padding:20px">
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px">
+                  <span style="color:var(--text2)">Nama</span>
+                  <span style="font-weight:500">{{ checkin.result.name }}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px">
+                  <span style="color:var(--text2)">NIM/NIP</span>
+                  <span class="badge badge-blue">{{ checkin.result.nim_nip }}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px">
+                  <span style="color:var(--text2)">Sesi</span>
+                  <span style="font-size:12px;color:var(--text)">{{ checkin.result.session_id }}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:14px">
+                  <span style="color:var(--text2)">GPS</span>
+                  <span :class="checkin.result.has_gps ? 'badge badge-green' : 'badge'">
+                    {{ checkin.result.has_gps ? '📍 Terekam' : '—' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div v-else class="checkin-big">
+              <div class="checkin-status-icon" style="filter:none;opacity:0.3">⏳</div>
+              <div class="checkin-status-text" style="color:var(--text2)">Menunggu Absensi</div>
+              <div class="checkin-status-sub">Masukkan token QR untuk mulai</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── KEHADIRAN LIST ── -->
+      <div v-if="activePage==='presence'" class="animate-fadeup">
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-header">
+            <div class="card-title">🗂️ Filter</div>
+          </div>
+          <div class="card-body" style="padding-top:16px;padding-bottom:16px">
+            <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+              <div class="field" style="margin-bottom:0;flex:1;min-width:200px">
+                <label>Session ID</label>
+                <input v-model="presence.filter" type="text" placeholder="Kosongkan untuk semua"/>
+              </div>
+              <button class="btn btn-primary btn-sm" @click="loadPresence">🔍 Tampilkan</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Daftar Kehadiran</div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <span class="badge badge-green">{{ presence.items.length }} peserta</span>
+              <button class="btn btn-ghost btn-xs" @click="loadPresence">↻ Refresh</button>
+            </div>
+          </div>
+          <div v-if="presence.loading" class="loading-overlay"><div class="spinner spinner-lg"></div> Memuat data...</div>
+          <div v-else-if="presence.items.length===0" class="empty-state">
+            <div class="empty-state-icon">📋</div>
+            <div class="empty-state-text">Tidak ada data kehadiran</div>
+          </div>
+          <div v-else class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr>
+                <th>#</th><th>Nama</th><th>NIM/NIP</th><th>Sesi</th><th>Waktu</th><th>Lokasi</th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="(p,i) in presence.items" :key="p.presence_id">
+                  <td style="color:var(--text3);font-size:12px">{{ i+1 }}</td>
+                  <td style="font-weight:500">{{ p.name }}</td>
+                  <td><span class="badge badge-blue">{{ p.nim_nip }}</span></td>
+                  <td style="font-size:12px;color:var(--text2)">{{ p.session_id }}</td>
+                  <td style="font-size:12px;color:var(--text2)">{{ fmtTime(p.ts) }}</td>
+                  <td>
+                    <button v-if="p.lat" class="btn btn-ghost btn-xs" @click="viewOnMap(p)">📍 Lihat</button>
+                    <span v-else style="color:var(--text3);font-size:12px">—</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── GPS MAP ── -->
+      <div v-if="activePage==='map'" class="animate-fadeup">
+        <div class="card" style="margin-bottom:20px">
+          <div class="card-header">
+            <div class="card-title">🗺️ GPS Tracker</div>
+            <div class="online-indicator"><div class="live-dot"></div> Live Tracking</div>
+          </div>
+          <div class="card-body" style="padding-top:16px;padding-bottom:16px">
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+              <div class="field" style="margin-bottom:0;flex:1;min-width:180px">
+                <label>Device ID</label>
+                <input v-model="mapPage.deviceId" type="text" :placeholder="deviceId"/>
+              </div>
+              <div class="field" style="margin-bottom:0;width:100px">
+                <label>Limit</label>
+                <input v-model.number="mapPage.limit" type="number" min="10" max="500" value="100"/>
+              </div>
+              <button class="btn btn-primary btn-sm" @click="loadGPSHistory">📍 Load Rute</button>
+              <button class="btn btn-ghost btn-sm" @click="postMyGPS">📡 Kirim Lokasi</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Peta Rute</div></div>
+            <div style="padding:16px">
+              <div class="map-container" style="height:450px"><div id="map2"></div></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📊 Statistik GPS</div>
+            </div>
+            <div class="card-body">
+              <div v-if="mapPage.history.length===0" class="empty-state" style="padding:40px 0">
+                <div class="empty-state-icon">🗺️</div>
+                <div class="empty-state-text">Belum ada data rute</div>
+              </div>
+              <div v-else>
+                <div class="accel-grid" style="margin-bottom:20px">
+                  <div class="accel-axis">
+                    <div class="accel-axis-label">Total Titik</div>
+                    <div class="accel-axis-value" style="color:var(--acid)">{{ mapPage.history.length }}</div>
+                  </div>
+                  <div class="accel-axis">
+                    <div class="accel-axis-label">Lat Terakhir</div>
+                    <div class="accel-axis-value" style="color:var(--cyan);font-size:14px">
+                      {{ mapPage.history[mapPage.history.length-1]?.lat?.toFixed(4) || '—' }}
+                    </div>
+                  </div>
+                  <div class="accel-axis">
+                    <div class="accel-axis-label">Lng Terakhir</div>
+                    <div class="accel-axis-value" style="color:var(--violet);font-size:14px">
+                      {{ mapPage.history[mapPage.history.length-1]?.lng?.toFixed(4) || '—' }}
+                    </div>
+                  </div>
+                </div>
+                <div style="font-size:12px;color:var(--text3);margin-bottom:12px">RIWAYAT TERAKHIR</div>
+                <div style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px">
+                  <div v-for="(pt,i) in mapPage.history.slice().reverse().slice(0,20)" :key="i"
+                       style="display:flex;justify-content:space-between;font-size:12px;padding:8px 12px;background:var(--ink2);border-radius:8px">
+                    <span style="color:var(--acid)">{{ pt.lat?.toFixed(5) }}, {{ pt.lng?.toFixed(5) }}</span>
+                    <span style="color:var(--text3)">{{ fmtTime(pt.ts) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ACCELEROMETER ── -->
+      <div v-if="activePage==='accel'" class="animate-fadeup">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📡 Kirim Data Akselerometer</div>
+            </div>
+            <div class="card-body">
+              <div class="alert alert-info" style="margin-bottom:20px">
+                💡 Data sensor akan dikirim secara batch ke server
+              </div>
+              <div class="field">
+                <label>Device ID</label>
+                <input v-model="accel.deviceId" type="text" :placeholder="deviceId"/>
+              </div>
+              <div style="margin-bottom:16px">
+                <label style="font-size:12px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;display:block;margin-bottom:12px">Sample Data Manual</label>
+                <div v-for="(s,i) in accel.samples" :key="i"
+                     style="display:grid;grid-template-columns:1fr 1fr 1fr 32px;gap:8px;margin-bottom:8px;align-items:center">
+                  <input v-model.number="s.x" type="number" step="0.01" placeholder="X"/>
+                  <input v-model.number="s.y" type="number" step="0.01" placeholder="Y"/>
+                  <input v-model.number="s.z" type="number" step="0.01" placeholder="Z"/>
+                  <button class="btn btn-danger btn-xs btn-icon" @click="accel.samples.splice(i,1)">×</button>
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;margin-bottom:16px">
+                <button class="btn btn-ghost btn-sm" @click="addAccelSample">+ Tambah Baris</button>
+                <button class="btn btn-ghost btn-sm" @click="fillRandomAccel">🎲 Random</button>
+              </div>
+              <button class="btn btn-primary btn-full" @click="sendAccel" :disabled="accel.loading">
+                <div v-if="accel.loading" class="spinner"></div>
+                📤 Kirim Batch
+              </button>
+              <div v-if="accel.msg" class="alert" :class="accel.ok?'alert-success':'alert-error'" style="margin-top:16px">
+                {{ accel.msg }}
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📊 Data Live Akselerometer</div>
+              <button class="btn btn-ghost btn-xs" @click="fetchAccelLatest">↻ Refresh</button>
+            </div>
+            <div class="card-body">
+              <div v-if="accel.latest" class="animate-fadein">
+                <div class="accel-grid" style="margin-bottom:20px">
+                  <div class="accel-axis">
+                    <div class="accel-axis-label">Axis X</div>
+                    <div class="accel-axis-value axis-x">{{ Number(accel.latest.x).toFixed(3) }}</div>
+                  </div>
+                  <div class="accel-axis">
+                    <div class="accel-axis-label">Axis Y</div>
+                    <div class="accel-axis-value axis-y">{{ Number(accel.latest.y).toFixed(3) }}</div>
+                  </div>
+                  <div class="accel-axis">
+                    <div class="accel-axis-label">Axis Z</div>
+                    <div class="accel-axis-value axis-z">{{ Number(accel.latest.z).toFixed(3) }}</div>
+                  </div>
+                </div>
+                <div style="background:var(--ink2);border-radius:12px;padding:16px">
+                  <div style="font-size:11px;color:var(--text3);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px">Visualisasi (Relatif)</div>
+                  <div v-for="axis in [{k:'x',c:'var(--rose)'},{k:'y',c:'var(--acid)'},{k:'z',c:'var(--cyan)'}]" :key="axis.k"
+                       style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                    <span style="font-size:11px;width:12px;font-weight:700">{{axis.k.toUpperCase()}}</span>
+                    <div style="flex:1;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden">
+                      <div :style="{width: Math.min(100,Math.abs(Number(accel.latest[axis.k]))*10)+'%',background:axis.c,height:'100%',borderRadius:'4px',transition:'width 0.5s'}"></div>
+                    </div>
+                    <span style="font-size:11px;color:var(--text2);width:50px;text-align:right">{{ Number(accel.latest[axis.k]).toFixed(2) }}</span>
+                  </div>
+                </div>
+                <div style="font-size:12px;color:var(--text3);margin-top:12px;text-align:center">
+                  t={{ accel.latest.t }}
+                </div>
+              </div>
+              <div v-else class="empty-state" style="padding:40px 0">
+                <div class="empty-state-icon">📡</div>
+                <div class="empty-state-text">Kirim data untuk melihat hasil</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ADMIN USERS ── -->
+      <div v-if="activePage==='users' && user.role==='admin'" class="animate-fadeup">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:16px">
+          <button class="btn btn-primary btn-sm" @click="showCreateUser=true">+ Tambah User</button>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">👥 Manajemen Pengguna</div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <input v-model="userSearch" type="text" placeholder="🔍 Cari nama / email..." style="padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:var(--ink2);color:var(--text);font-size:13px;outline:none;width:220px"/>
+              <button class="btn btn-ghost btn-xs" @click="loadUsers">↻</button>
+            </div>
+          </div>
+          <div v-if="usersData.loading" class="loading-overlay"><div class="spinner spinner-lg"></div></div>
+          <div v-else class="data-table-wrap">
+            <table class="data-table">
+              <thead><tr>
+                <th>User ID</th><th>Nama</th><th>Email</th><th>Role</th><th>NIM/NIP</th><th>Status</th><th>Aksi</th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="u in filteredUsers" :key="u.user_id">
+                  <td style="font-size:11px;color:var(--text3)">{{ u.user_id }}</td>
+                  <td style="font-weight:500">{{ u.name }}</td>
+                  <td style="font-size:13px;color:var(--text2)">{{ u.email }}</td>
+                  <td><span :class="'badge badge-'+(u.role==='admin'?'green':u.role==='dosen'?'violet':'blue')">{{ u.role }}</span></td>
+                  <td style="font-size:12px;color:var(--text2)">{{ u.nim_nip }}</td>
+                  <td>
+                    <span :class="(u.active===true||String(u.active).toUpperCase()==='TRUE')?'badge badge-green':'badge badge-red'">
+                      {{ (u.active===true||String(u.active).toUpperCase()==='TRUE') ? '✅ Aktif' : '🚫 Non-aktif' }}
+                    </span>
+                  </td>
+                  <td>
+                    <div style="display:flex;gap:6px">
+                      <button v-if="u.active===true||String(u.active).toUpperCase()==='TRUE'"
+                              class="btn btn-danger btn-xs" @click="toggleUser(u, false)">Nonaktifkan</button>
+                      <button v-else class="btn btn-ghost btn-xs" @click="toggleUser(u, true)">Aktifkan</button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end page-content -->
+  </main>
+</div><!-- end app-layout -->
+
+<!-- MODAL CREATE USER -->
+<div class="modal-overlay" v-if="showCreateUser" @click.self="showCreateUser=false">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">+ Tambah Pengguna Baru</div>
+      <button class="modal-close" @click="showCreateUser=false">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="alert alert-error" v-if="createUserError">{{ createUserError }}</div>
+      <div class="field"><label>Nama</label><input v-model="createUserForm.name" type="text" placeholder="Nama lengkap"/></div>
+      <div class="field"><label>Email</label><input v-model="createUserForm.email" type="email" placeholder="email@domain.com"/></div>
+      <div class="row-2">
+        <div class="field"><label>Password</label><input v-model="createUserForm.password" type="password" placeholder="Password"/></div>
+        <div class="field"><label>Role</label>
+          <select v-model="createUserForm.role">
+            <option value="mahasiswa">Mahasiswa</option>
+            <option value="dosen">Dosen</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" v-if="createUserForm.role==='mahasiswa'"><label>NIM</label><input v-model="createUserForm.nim" type="text" placeholder="NIM"/></div>
+      <div class="field" v-if="createUserForm.role==='dosen'"><label>NIP</label><input v-model="createUserForm.nip" type="text" placeholder="NIP"/></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" @click="showCreateUser=false">Batal</button>
+      <button class="btn btn-primary" @click="createUser" :disabled="createUserLoading">
+        <div v-if="createUserLoading" class="spinner"></div> Simpan
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL MAP VIEW -->
+<div class="modal-overlay" v-if="mapModal.show" @click.self="mapModal.show=false">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header">
+      <div class="modal-title">📍 Lokasi {{ mapModal.data?.name }}</div>
+      <button class="modal-close" @click="mapModal.show=false">×</button>
+    </div>
+    <div class="modal-body" style="padding:0">
+      <div class="map-container" style="border-radius:0 0 12px 12px;height:350px"><div id="map3"></div></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<script>
+const API = "https://script.google.com/macros/s/AKfycbxAslD_T1Kg5h--w2hzc-MNpdgBx-zBqrQjULrs9TVXTOsa2-N2zliZnIGTsThwbzph/exec";
+
+const { createApp, ref, computed, onMounted, onUnmounted, watch, nextTick } = Vue;
+
+createApp({
+  setup() {
+    // ── STATE ──
+    const token   = ref(localStorage.getItem('cp_token') || '');
+    const user    = ref(JSON.parse(localStorage.getItem('cp_user') || 'null'));
+    const activePage = ref('dashboard');
+    const sidebarOpen = ref(false);
+    const nowStr   = ref('');
+    const toasts   = ref([]);
+    const deviceId = ref(localStorage.getItem('cp_device') || 'DEV-' + Math.random().toString(36).substr(2,8).toUpperCase());
+
+    // ── THEME ──
+    const savedTheme = localStorage.getItem('cp_theme') || 'dark';
+    const isDark = ref(savedTheme === 'dark');
+    document.documentElement.setAttribute('data-theme', savedTheme);
+
+    function toggleTheme() {
+      isDark.value = !isDark.value;
+      const theme = isDark.value ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('cp_theme', theme);
+      toast(isDark.value ? '🌙 Dark mode aktif' : '☀️ Light mode aktif', 'info');
+    }
+
+    // Auth
+    const loginMode = ref('login');
+    const authLoading = ref(false);
+    const authError   = ref('');
+    const authSuccess = ref('');
+    const loginForm = ref({ email: '', password: '' });
+    const regForm   = ref({ name:'', email:'', password:'', role:'mahasiswa', nim:'', nip:'' });
+
+    // Stats
+    const stats = ref({ totalMhs:0, todayPresent:0, totalSessions:0, gpsCount:0 });
+
+    // Presence
+    const presence = ref({ items:[], loading:false, filter:'' });
+
+    // QR
+    const qrForm = ref({ label:'' });
+    const qr = ref({ data:null, loading:false, error:'', timeLeft:0, timer:null });
+
+    // Checkin
+    const checkin = ref({ token:'', loading:false, error:'', result:null, gps:null, gpsLoading:false });
+
+    // Sessions
+    const sessions = ref({ items:[], loading:false });
+
+    // GPS Map
+    const mapPage = ref({ deviceId:'', limit:100, history:[], loading:false });
+    const mapModal = ref({ show:false, data:null });
+
+    // Accel
+    const accel = ref({ deviceId:'', samples:[{t:0,x:0,y:0,z:0}], loading:false, latest:null, msg:'', ok:false });
+
+    // Admin users
+    const usersData = ref({ items:[], loading:false });
+    const userSearch = ref('');
+    const showCreateUser = ref(false);
+    const createUserForm = ref({ name:'', email:'', password:'', role:'mahasiswa', nim:'', nip:'' });
+    const createUserLoading = ref(false);
+    const createUserError = ref('');
+
+    // Maps
+    let leafletMap1 = null, leafletMap2 = null, leafletMap3 = null;
+    let markersGroup1 = null;
+
+    localStorage.setItem('cp_device', deviceId.value);
+
+    // ── API ──
+    async function api(path, data = {}) {
+      const params = new URLSearchParams({ path, data: JSON.stringify({...data, _t: token.value}) });
+      const res  = await fetch(API + '?' + params.toString());
+      const json = await res.json();
+      return json;
+    }
+
+    // ── TOAST ──
+    function toast(msg, type='success', icon='') {
+      const icons = { success:'✅', error:'❌', info:'ℹ️', warning:'⚠️' };
+      const id = Date.now() + Math.random();
+      toasts.value.push({ id, msg, type, icon: icon || icons[type] });
+      setTimeout(() => { toasts.value = toasts.value.filter(t => t.id !== id); }, 3500);
+    }
+
+    // ── CLOCK ──
+    function updateClock() {
+      const now = new Date();
+      nowStr.value = now.toLocaleString('id-ID', { dateStyle:'medium', timeStyle:'short' });
+    }
+    let clockTimer = setInterval(updateClock, 1000);
+    updateClock();
+
+    // ── NAV ──
+    const navItems = computed(() => {
+      const base = [
+        { id:'dashboard', icon:'🏠', label:'Dashboard' },
+        { id:'checkin',   icon:'✅', label:'Absen Masuk' },
+      ];
+      if (user.value?.role === 'dosen' || user.value?.role === 'admin') {
+        base.push({ id:'qr',       icon:'🔑', label:'Generate QR' });
+        base.push({ id:'presence', icon:'📋', label:'Kehadiran' });
+      }
+      base.push({ id:'map',   icon:'🗺️', label:'GPS Tracker' });
+      base.push({ id:'accel', icon:'📡', label:'Akselerometer' });
+      if (user.value?.role === 'admin') {
+        base.push({ id:'users', icon:'👥', label:'Pengguna' });
+      }
+      return base;
+    });
+
+    const pageTitle = computed(() => {
+      const map = { dashboard:'Dashboard', qr:'Generate QR Token', checkin:'Absen Masuk', presence:'Data Kehadiran', map:'GPS Tracker', accel:'Akselerometer', users:'Manajemen Pengguna' };
+      return map[activePage.value] || 'CloudPresence';
+    });
+
+    function goPage(id) {
+      activePage.value = id;
+      sidebarOpen.value = false;
+      if (id === 'dashboard')  { loadPresence(); loadStats(); nextTick(initMap1); }
+      if (id === 'qr')         loadSessions();
+      if (id === 'presence')   loadPresence();
+      if (id === 'map')        nextTick(initMap2);
+      if (id === 'users')      loadUsers();
+    }
+
+    // ── AUTH ──
+    const authRawError = ref('');
+
+    async function doLogin() {
+      authError.value = ''; authRawError.value = '';
+      authLoading.value = true;
+      try {
+        const r = await api('auth/login', loginForm.value);
+        if (r.ok) {
+          token.value = r.data.session_token;
+          user.value  = r.data.user;
+          localStorage.setItem('cp_token', token.value);
+          localStorage.setItem('cp_user', JSON.stringify(user.value));
+          toast('Selamat datang, ' + user.value.name + '!');
+          nextTick(() => { goPage('dashboard'); });
+        } else {
+          authRawError.value = r.error;
+          const errMap = {
+            'user_not_found': 'Email tidak ditemukan. Pastikan akun sudah dibuat.',
+            'wrong_password': 'Password salah. Silakan coba lagi.',
+            'missing_field: email/password': 'Email dan password wajib diisi.',
+          };
+          authError.value = errMap[r.error] || ('Login gagal: ' + r.error);
+        }
+      } catch(e) { authError.value = 'Gagal terhubung ke server: ' + e.message; }
+      authLoading.value = false;
+    }
+
+    async function doRegister() {
+      authError.value = ''; authSuccess.value = '';
+      authLoading.value = true;
+      try {
+        const r = await api('auth/register', regForm.value);
+        if (r.ok) {
+          authSuccess.value = 'Registrasi berhasil! Silakan login.';
+          setTimeout(() => { loginMode.value = 'login'; authSuccess.value = ''; }, 2000);
+        } else {
+          authError.value = r.error;
+        }
+      } catch(e) { authError.value = 'Gagal terhubung ke server'; }
+      authLoading.value = false;
+    }
+
+    async function doLogout() {
+      try { await api('auth/logout'); } catch(e) {}
+      token.value = ''; user.value = null;
+      localStorage.removeItem('cp_token'); localStorage.removeItem('cp_user');
+      toast('Berhasil keluar', 'info');
+    }
+
+    // ── STATS ──
+    async function loadStats() {
+      try {
+        const [uRes, pRes, sRes] = await Promise.all([
+          api('admin/users'),
+          api('presence/list', {}),
+          api('presence/sessions'),
+        ]);
+        if (uRes.ok) stats.value.totalMhs = uRes.data.filter(u=>u.role==='mahasiswa').length;
+        if (pRes.ok) {
+          stats.value.todayPresent = pRes.data.count;
+          stats.value.gpsCount = pRes.data.items.filter(p=>p.lat).length;
+        }
+        if (sRes.ok) stats.value.totalSessions = sRes.data.length;
+      } catch(e) {}
+    }
+
+    // ── PRESENCE ──
+    async function loadPresence() {
+      presence.value.loading = true;
+      try {
+        const r = await api('presence/list', presence.value.filter ? { session_id: presence.value.filter } : {});
+        if (r.ok) presence.value.items = r.data.items;
+      } catch(e) {}
+      presence.value.loading = false;
+      if (leafletMap1) updateMap1Markers();
+    }
+
+    // ── QR ──
+    async function generateQR() {
+      qr.value.loading = true; qr.value.error = '';
+      clearInterval(qr.value.timer);
+      try {
+        const r = await api('presence/qr/generate', qrForm.value);
+        if (r.ok) {
+          qr.value.data = r.data;
+          qr.value.timeLeft = 300;
+          toast('QR Token berhasil dibuat!');
+          nextTick(renderQR);
+          qr.value.timer = setInterval(() => {
+            qr.value.timeLeft--;
+            if (qr.value.timeLeft <= 0) clearInterval(qr.value.timer);
+          }, 1000);
+          loadSessions();
+        } else { qr.value.error = r.error; }
+      } catch(e) { qr.value.error = 'Gagal generate QR'; }
+      qr.value.loading = false;
+    }
+
+    function renderQR() {
+      const el = document.getElementById('qr-canvas');
+      if (!el) return;
+      el.innerHTML = '';
+      new QRCode(el, { text: qr.value.data.qr_token, width:180, height:180, colorDark:'#000000', colorLight:'#ffffff', correctLevel: QRCode.CorrectLevel.H });
+    }
+
+    async function loadSessions() {
+      sessions.value.loading = true;
+      try {
+        const r = await api('presence/sessions');
+        if (r.ok) sessions.value.items = r.data.slice().reverse();
+      } catch(e) {}
+      sessions.value.loading = false;
+    }
+
+    // ── CHECK IN ──
+    async function doCheckIn() {
+      checkin.value.loading = true; checkin.value.error = ''; checkin.value.result = null;
+      try {
+        const payload = {
+          qr_token: checkin.value.token,
+          device_id: deviceId.value,
+          ts: new Date().toISOString(),
+        };
+        if (checkin.value.gps) {
+          payload.lat = checkin.value.gps.lat;
+          payload.lng = checkin.value.gps.lng;
+          payload.accuracy_m = checkin.value.gps.acc;
+        }
+        const r = await api('presence/checkin', payload);
+        if (r.ok) {
+          checkin.value.result = r.data;
+          toast('Absensi berhasil! Selamat hadir 🎉');
+        } else {
+          checkin.value.error = r.error === 'token_expired' ? 'Token QR sudah kadaluarsa' : r.error === 'already_checked_in' ? 'Anda sudah absen untuk sesi ini' : r.error === 'token_invalid' ? 'Token tidak valid' : r.error;
+        }
+      } catch(e) { checkin.value.error = 'Gagal menghubungi server'; }
+      checkin.value.loading = false;
+    }
+
+    function getGPS() {
+      if (!navigator.geolocation) { toast('GPS tidak tersedia', 'error'); return; }
+      checkin.value.gpsLoading = true;
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          checkin.value.gps = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy) };
+          checkin.value.gpsLoading = false;
+          toast('Lokasi berhasil didapat 📍');
+        },
+        err => { checkin.value.gpsLoading = false; toast('GPS gagal: ' + err.message, 'warning'); }
+      );
+    }
+
+    // ── GPS ──
+    async function loadGPSHistory() {
+      mapPage.value.loading = true;
+      const dev = mapPage.value.deviceId || deviceId.value;
+      try {
+        const r = await api('telemetry/gps/history', { device_id: dev, limit: mapPage.value.limit });
+        if (r.ok) {
+          mapPage.value.history = r.data.items;
+          updateMap2Route();
+          toast(r.data.items.length + ' titik GPS dimuat');
+        } else {
+          toast(r.error, 'error');
+        }
+      } catch(e) { toast('Gagal memuat GPS', 'error'); }
+      mapPage.value.loading = false;
+    }
+
+    async function postMyGPS() {
+      if (!navigator.geolocation) { toast('GPS tidak tersedia', 'error'); return; }
+      navigator.geolocation.getCurrentPosition(async pos => {
+        try {
+          const r = await api('telemetry/gps', {
+            device_id: deviceId.value,
+            ts: new Date().toISOString(),
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy_m: pos.coords.accuracy,
+          });
+          if (r.ok) toast('Lokasi berhasil dikirim 📡');
+          else toast(r.error, 'error');
+        } catch(e) {}
+      }, err => toast('GPS error: ' + err.message, 'warning'));
+    }
+
+    // ── ACCEL ──
+    function addAccelSample() { accel.value.samples.push({ t: Date.now(), x:0, y:0, z:0 }); }
+    function fillRandomAccel() {
+      accel.value.samples = Array.from({length:5}, (_,i) => ({
+        t: Date.now() + i*100,
+        x: (Math.random()*2-1).toFixed(3)*1,
+        y: (Math.random()*2-1).toFixed(3)*1,
+        z: (Math.random()*2-1).toFixed(3)*1,
+      }));
+    }
+
+    async function sendAccel() {
+      if (!accel.value.samples.length) return;
+      accel.value.loading = true; accel.value.msg = '';
+      const dev = accel.value.deviceId || deviceId.value;
+      try {
+        const r = await api('telemetry/accel', {
+          device_id: dev,
+          ts: new Date().toISOString(),
+          samples: accel.value.samples,
+        });
+        if (r.ok) {
+          accel.value.msg = r.data.accepted + ' sample diterima server ✅';
+          accel.value.ok = true;
+          toast(r.data.accepted + ' sample akselerometer terkirim');
+          fetchAccelLatest();
+        } else { accel.value.msg = r.error; accel.value.ok = false; }
+      } catch(e) { accel.value.msg = 'Gagal menghubungi server'; accel.value.ok = false; }
+      accel.value.loading = false;
+    }
+
+    async function fetchAccelLatest() {
+      const dev = accel.value.deviceId || deviceId.value;
+      try {
+        const r = await api('telemetry/accel/latest', { device_id: dev });
+        if (r.ok) accel.value.latest = r.data;
+      } catch(e) {}
+    }
+
+    // ── ADMIN USERS ──
+    async function loadUsers() {
+      usersData.value.loading = true;
+      try {
+        const r = await api('admin/users');
+        if (r.ok) usersData.value.items = r.data;
+      } catch(e) {}
+      usersData.value.loading = false;
+    }
+
+    const filteredUsers = computed(() => {
+      if (!userSearch.value) return usersData.value.items;
+      const q = userSearch.value.toLowerCase();
+      return usersData.value.items.filter(u => u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q));
+    });
+
+    async function toggleUser(u, active) {
+      try {
+        const r = await api('admin/users/update', { user_id: u.user_id, active });
+        if (r.ok) { u.active = active; toast(active ? 'User diaktifkan' : 'User dinonaktifkan', active?'success':'warning'); }
+        else toast(r.error, 'error');
+      } catch(e) {}
+    }
+
+    async function createUser() {
+      createUserError.value = '';
+      createUserLoading.value = true;
+      try {
+        const r = await api('admin/users', createUserForm.value);
+        if (r.ok) {
+          showCreateUser.value = false;
+          loadUsers();
+          toast('User berhasil dibuat');
+          createUserForm.value = { name:'', email:'', password:'', role:'mahasiswa', nim:'', nip:'' };
+        } else { createUserError.value = r.error; }
+      } catch(e) { createUserError.value = 'Gagal membuat user'; }
+      createUserLoading.value = false;
+    }
+
+    // ── MAPS ──
+    function initMap1() {
+      if (leafletMap1) return;
+      const el = document.getElementById('map');
+      if (!el) return;
+      leafletMap1 = L.map('map', { zoomControl:true, attributionControl:false }).setView([-7.28, 112.73], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(leafletMap1);
+      markersGroup1 = L.layerGroup().addTo(leafletMap1);
+      updateMap1Markers();
+    }
+
+    function updateMap1Markers() {
+      if (!leafletMap1 || !markersGroup1) return;
+      markersGroup1.clearLayers();
+      const pts = presence.value.items.filter(p => p.lat && p.lng);
+      if (!pts.length) return;
+      pts.forEach(p => {
+        const icon = L.divIcon({ html:`<div style="background:var(--acid);width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;border:3px solid white;box-shadow:0 3px 10px rgba(0,0,0,0.4)">👤</div>`, className:'', iconSize:[30,30], iconAnchor:[15,15] });
+        L.marker([parseFloat(p.lat), parseFloat(p.lng)], {icon})
+          .bindPopup(`<b>${p.name}</b><br>${p.nim_nip}<br>${fmtTime(p.ts)}`)
+          .addTo(markersGroup1);
+      });
+      if (pts.length) {
+        const latlngs = pts.map(p => [parseFloat(p.lat), parseFloat(p.lng)]);
+        leafletMap1.fitBounds(latlngs, { padding:[20,20] });
+      }
+    }
+
+    function initMap2() {
+      if (leafletMap2) return;
+      const el = document.getElementById('map2');
+      if (!el) return;
+      leafletMap2 = L.map('map2', { zoomControl:true, attributionControl:false }).setView([-7.28, 112.73], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(leafletMap2);
+    }
+
+    function updateMap2Route() {
+      if (!leafletMap2) { nextTick(initMap2); return; }
+      leafletMap2.eachLayer(l => { if (l instanceof L.Polyline || l instanceof L.Marker || l instanceof L.CircleMarker) leafletMap2.removeLayer(l); });
+      const pts = mapPage.value.history;
+      if (!pts.length) return;
+      const latlngs = pts.map(p => [parseFloat(p.lat), parseFloat(p.lng)]);
+      L.polyline(latlngs, { color:'#00ff88', weight:3, opacity:0.8 }).addTo(leafletMap2);
+      // Start/end markers
+      const startIcon = L.divIcon({ html:`<div style="background:#00d4ff;color:#000;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;border:3px solid white;box-shadow:0 3px 10px rgba(0,0,0,0.4)">▶</div>`, className:'', iconSize:[28,28], iconAnchor:[14,14] });
+      const endIcon   = L.divIcon({ html:`<div style="background:#f43f5e;color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;border:3px solid white;box-shadow:0 3px 10px rgba(0,0,0,0.4)">■</div>`, className:'', iconSize:[28,28], iconAnchor:[14,14] });
+      L.marker(latlngs[0], {icon:startIcon}).addTo(leafletMap2).bindPopup('Start: ' + fmtTime(pts[0]?.ts));
+      L.marker(latlngs[latlngs.length-1], {icon:endIcon}).addTo(leafletMap2).bindPopup('End: ' + fmtTime(pts[pts.length-1]?.ts));
+      leafletMap2.fitBounds(latlngs, { padding:[30,30] });
+    }
+
+    function viewOnMap(p) {
+      mapModal.value = { show:true, data:p };
+      nextTick(() => {
+        if (leafletMap3) { leafletMap3.remove(); leafletMap3 = null; }
+        const el = document.getElementById('map3');
+        if (!el) return;
+        leafletMap3 = L.map('map3', { zoomControl:true, attributionControl:false }).setView([parseFloat(p.lat), parseFloat(p.lng)], 16);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(leafletMap3);
+        const icon = L.divIcon({ html:`<div style="background:var(--acid);width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;border:3px solid white;box-shadow:0 3px 10px rgba(0,0,0,0.4)">📍</div>`, className:'', iconSize:[34,34], iconAnchor:[17,17] });
+        L.marker([parseFloat(p.lat), parseFloat(p.lng)], {icon}).addTo(leafletMap3).bindPopup(`<b>${p.name}</b><br>${p.nim_nip}`).openPopup();
+        if (p.accuracy_m) L.circle([parseFloat(p.lat), parseFloat(p.lng)], { radius: parseFloat(p.accuracy_m), color:'#00ff88', fillOpacity:0.1 }).addTo(leafletMap3);
+      });
+    }
+
+    // ── HELPERS ──
+    function fmtTime(ts) {
+      if (!ts) return '—';
+      try { return new Date(ts).toLocaleString('id-ID', { dateStyle:'short', timeStyle:'short' }); } catch(e) { return ts; }
+    }
+    function isExpired(ts) { return ts && new Date(ts) < new Date(); }
+
+    // ── INIT ──
+    onMounted(() => {
+      if (user.value) {
+        nextTick(() => { goPage('dashboard'); });
+      }
+    });
+
+    onUnmounted(() => { clearInterval(clockTimer); clearInterval(qr.value.timer); });
+
+    return {
+      token, user, activePage, sidebarOpen, nowStr, toasts, deviceId,
+      isDark, toggleTheme,
+      loginMode, authLoading, authError, authRawError, authSuccess, loginForm, regForm,
+      stats, presence, qrForm, qr, checkin, sessions, mapPage, mapModal,
+      accel, usersData, userSearch, showCreateUser, createUserForm,
+      createUserLoading, createUserError,
+      navItems, pageTitle, filteredUsers,
+      doLogin, doRegister, doLogout,
+      loadPresence, loadStats, generateQR, loadSessions,
+      doCheckIn, getGPS, loadGPSHistory, postMyGPS,
+      addAccelSample, fillRandomAccel, sendAccel, fetchAccelLatest,
+      loadUsers, toggleUser, createUser,
+      viewOnMap, fmtTime, isExpired,
+      goPage,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
